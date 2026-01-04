@@ -1,0 +1,1828 @@
+<!doctype html>
+<html lang="id" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RUMBEL ALHAMDY - Aplikasi Sekolah</title>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+        body {
+            box-sizing: border-box;
+        }
+        
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .btn-primary {
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            transform: scale(1.05);
+        }
+        
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .card {
+            transition: all 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease;
+        }
+        
+        .spinner {
+            border: 3px solid rgba(255,255,255,0.3);
+            border-top: 3px solid white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 0.8s linear infinite;
+            display: inline-block;
+            margin-right: 0.5rem;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .toast {
+            position: fixed;
+            top: 2rem;
+            right: 2rem;
+            background: white;
+            padding: 1rem 1.5rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+            z-index: 1000;
+            animation: slideIn 0.3s ease;
+            max-width: 90%;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(400px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        .nav-item {
+            cursor: pointer;
+            transition: all 0.3s ease;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        
+        .nav-item:hover {
+            background: rgba(102, 126, 234, 0.1);
+        }
+        
+        .nav-item.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .form-group {
+            margin-bottom: 1rem;
+        }
+        
+        .form-label {
+            display: block;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+        }
+        
+        .form-input, .form-select, .form-textarea {
+            width: 100%;
+            padding: 0.75rem;
+            border: 2px solid #e5e7eb;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+        }
+        
+        .form-input:focus, .form-select:focus, .form-textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .checkbox-input {
+            width: 1.25rem;
+            height: 1.25rem;
+            cursor: pointer;
+        }
+        
+        /* Mobile responsive */
+        @media (max-width: 768px) {
+            .toast {
+                top: 1rem;
+                right: 1rem;
+                left: 1rem;
+                max-width: calc(100% - 2rem);
+            }
+            
+            .nav-item {
+                font-size: 0.875rem;
+                padding: 0.5rem 0.75rem;
+            }
+        }
+        
+        .password-info-box {
+            background: #fef3c7;
+            border-left: 4px solid #f59e0b;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            margin-bottom: 1rem;
+        }
+    </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body class="h-full w-full">
+  <div id="app" class="min-h-full w-full overflow-auto"></div>
+  <script>
+        const defaultConfig = {
+            background_color: "#f3f4f6",
+            surface_color: "#ffffff",
+            text_color: "#1f2937",
+            primary_action_color: "#667eea",
+            secondary_action_color: "#0d9488",
+            app_title: "RUMBEL ALHAMDY",
+            welcome_message: "Selamat Datang di Aplikasi ALHAMDY",
+            footer_text: "RUMAH BELAJAR ALHAMDY CIREBON",
+            teacher_button: "Daftar Guru",
+            parent_button: "Daftar Wali Murid",
+            font_family: "Inter",
+            font_size: 16
+        };
+
+        let currentUser = null;
+        let currentPage = 'home';
+        let allData = [];
+        let isLoading = false;
+        let selectedStudent = null;
+        
+        function getCurrentDateTime() {
+            const now = new Date();
+            const options = {
+                timeZone: 'Asia/Jakarta',
+                hour12: false,
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                weekday: 'long'
+            };
+            
+            const formatter = new Intl.DateTimeFormat('id-ID', options);
+            const parts = formatter.formatToParts(now);
+            
+            const weekday = parts.find(p => p.type === 'weekday').value;
+            const day = parts.find(p => p.type === 'day').value;
+            const month = parts.find(p => p.type === 'month').value;
+            const year = parts.find(p => p.type === 'year').value;
+            const hour = parts.find(p => p.type === 'hour').value;
+            const minute = parts.find(p => p.type === 'minute').value;
+            const second = parts.find(p => p.type === 'second').value;
+            
+            return {
+                date: `${weekday}, ${day} ${month} ${year}`,
+                time: `${hour}:${minute}:${second}`,
+                timezone: 'WIB (Waktu Indonesia Barat)'
+            };
+        }
+        
+        function updateClock() {
+            const clockElement = document.getElementById('liveClock');
+            if (clockElement) {
+                const dateTime = getCurrentDateTime();
+                clockElement.innerHTML = `
+                    <div style="font-size: 0.75rem; opacity: 0.9;">${dateTime.date}</div>
+                    <div style="font-size: 1.25rem; font-weight: 700; margin: 0.25rem 0;">${dateTime.time}</div>
+                    <div style="font-size: 0.7rem; opacity: 0.8;">${dateTime.timezone}</div>
+                `;
+            }
+        }
+        
+        setInterval(updateClock, 1000);
+        
+        const tahsinDiagnosisList = [
+            "Makharijul Huruf",
+            "Sifatul Huruf",
+            "Itmamul Harokat",
+            "Nun Sukun dan Tanwin",
+            "Mim Sukun",
+            "Hukum Mad",
+            "Tafkhim dan Tarqiq",
+            "Idghom dan Izar Khusus",
+            "Lam dan Hamzah",
+            "Waqof dan Ibtida'",
+            "Gharib/Hukum Khusus"
+        ];
+        
+        const appreciationTemplates = [
+            "Masya Allah Tabarokallah",
+            "Hafalan sangat Mutqin (Lancar)",
+            "Sambung ayat sangat kuat",
+            "Ziyadah hari ini tuntas tanpa salah",
+            "Focus dan ketenangan bagus",
+            "Barokallah Fiik"
+        ];
+        
+        const evaluationTemplates = [
+            "Masih sering lupa awal ayat",
+            "Hati-hati tertukar ayat (mutasyabihat)",
+            "Muroja'ah harus lebih kuat lagi",
+            "Kurangi banyak berhenti (terbata-bata)"
+        ];
+        
+        const scoreOptions = [
+            { value: 65, label: "65 - Sangat Kurang" },
+            { value: 70, label: "70 - Kurang" },
+            { value: 75, label: "75 - Cukup" },
+            { value: 80, label: "80 - Baik" },
+            { value: 85, label: "85 - Sangat Baik" },
+            { value: 90, label: "90 - Mumtaz" },
+            { value: 95, label: "95 - Mumtaz Murtafi'" },
+            { value: 100, label: "100 - Mutqin" }
+        ];
+        
+        const dataHandler = {
+            onDataChanged(data) {
+                allData = data;
+                render();
+            }
+        };
+
+        async function initializeApp() {
+            if (window.dataSdk) {
+                const result = await window.dataSdk.init(dataHandler);
+                if (!result.isOk) {
+                    console.error("Failed to initialize data SDK");
+                }
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const existingToast = document.querySelector('.toast');
+            if (existingToast) {
+                existingToast.remove();
+            }
+            
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            const icon = type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️';
+            const config = window.elementSdk?.config || defaultConfig;
+            toast.innerHTML = `
+                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                    <div style="font-size: 1.5rem;">${icon}</div>
+                    <div style="color: ${config.text_color}; font-weight: 500;">${message}</div>
+                </div>
+            `;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.animation = 'slideIn 0.3s ease reverse';
+                setTimeout(() => {
+                    if (document.body.contains(toast)) {
+                        document.body.removeChild(toast);
+                    }
+                }, 300);
+            }, 3000);
+        }
+
+        function getTeacherStudents(teacherUsername) {
+            return allData.filter(d => d.dataType === 'student' && d.teacherUsername === teacherUsername);
+        }
+
+        function navigateTo(page) {
+            currentPage = page;
+            render();
+        }
+
+        async function handleRegister(event, type) {
+            event.preventDefault();
+            
+            if (isLoading) return;
+            
+            if (allData.length >= 999) {
+                showToast('Batas maksimum 999 data tercapai. Tidak dapat menambah data baru.', 'error');
+                return;
+            }
+            
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<div class="spinner"></div> Menyimpan...';
+            isLoading = true;
+            
+            const formData = new FormData(event.target);
+            const password = formData.get('password');
+            const username = formData.get('username');
+            
+            const existingUser = allData.find(d => d.username === username);
+            if (existingUser) {
+                showToast('Username sudah digunakan. Silakan pilih username lain.', 'error');
+                isLoading = false;
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Daftar Sekarang';
+                return;
+            }
+            
+            // Simpan password langsung (tidak dienkripsi)
+            const data = {
+                dataType: type,
+                createdAt: new Date().toISOString(),
+                username: username,
+                password: password
+            };
+            
+            for (let [key, value] of formData.entries()) {
+                if (key !== 'password' && key !== 'username') {
+                    if (key === 'childAge') {
+                        data[key] = parseInt(value);
+                    } else if (key === 'subject' && type === 'teacher') {
+                        continue;
+                    } else {
+                        data[key] = value;
+                    }
+                }
+            }
+            
+            const result = await window.dataSdk.create(data);
+            
+            isLoading = false;
+            
+            if (result.isOk) {
+                showToast(`✅ Pendaftaran berhasil!\n📝 Username: ${username}\n🔑 Password: ${password}\n\n⚠️ PENTING: Simpan password ini!`, 'success');
+                setTimeout(() => {
+                    currentUser = { page: 'login' };
+                    render();
+                }, 3000);
+            } else {
+                showToast('Terjadi kesalahan saat menyimpan data', 'error');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Daftar Sekarang';
+            }
+        }
+
+        function handleLogin(event) {
+            event.preventDefault();
+            
+            const username = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value;
+            
+            const user = allData.find(r => r.username === username && (r.dataType === 'teacher' || r.dataType === 'parent'));
+            
+            if (!user) {
+                showToast('❌ Username tidak ditemukan. Pastikan sudah terdaftar.', 'error');
+                return;
+            }
+            
+            // Cek password yang tersimpan di database
+            if (user.password === password) {
+                showToast('✅ Login berhasil!', 'success');
+                setTimeout(() => {
+                    currentUser = { ...user, userType: user.dataType };
+                    currentPage = 'dashboard';
+                    render();
+                }, 1500);
+                return;
+            }
+            
+            showToast('❌ Password salah. Gunakan password yang diberikan saat pendaftaran.', 'error');
+        }
+
+        async function handleStudentSubmit(event) {
+            event.preventDefault();
+            
+            if (isLoading) return;
+            
+            if (allData.length >= 999) {
+                showToast('Batas maksimum 999 data tercapai. Tidak dapat menambah data baru.', 'error');
+                return;
+            }
+            
+            const submitBtn = event.target.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<div class="spinner"></div> Menyimpan...';
+            isLoading = true;
+            
+            const formData = new FormData(event.target);
+            
+            const data = {
+                dataType: 'student',
+                createdAt: new Date().toISOString(),
+                teacherUsername: currentUser.username,
+                studentName: formData.get('studentName'),
+                studentGender: formData.get('studentGender'),
+                enrolledPrograms: Array.from(formData.getAll('enrolledPrograms')).join(','),
+                tuitionFee: parseInt(formData.get('tuitionFee')),
+                billingDate: parseInt(formData.get('billingDate')),
+                studentStatus: formData.get('studentStatus')
+            };
+            
+            const result = await window.dataSdk.create(data);
+            
+            isLoading = false;
+            
+            if (result.isOk) {
+                showToast('Data murid berhasil disimpan!', 'success');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Simpan Data';
+                event.target.reset();
+            } else {
+                showToast('Terjadi kesalahan saat menyimpan data', 'error');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Simpan Data';
+            }
+        }
+
+        async function handleAttendanceSubmit(event) {
+            event.preventDefault();
+            
+            if (isLoading) return;
+            
+            if (allData.length >= 999) {
+                showToast('Batas maksimum 999 data tercapai. Tidak dapat menambah data baru.', 'error');
+                return;
+            }
+            
+            const submitBtn = event.target.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<div class="spinner"></div> Menyimpan...';
+            isLoading = true;
+            
+            const formData = new FormData(event.target);
+            
+            const attendanceStatuses = Array.from(formData.getAll('attendanceStatus'));
+            const attendanceStatus = attendanceStatuses.length > 0 ? attendanceStatuses.join(',') : 'Hadir';
+            
+            const data = {
+                dataType: 'attendance',
+                createdAt: new Date().toISOString(),
+                teacherUsername: currentUser.username,
+                studentUsername: formData.get('studentUsername'),
+                attendanceDate: formData.get('attendanceDate'),
+                attendancePrograms: Array.from(formData.getAll('attendancePrograms')).join(','),
+                attendanceStatus: attendanceStatus
+            };
+            
+            const result = await window.dataSdk.create(data);
+            
+            isLoading = false;
+            
+            if (result.isOk) {
+                showToast('Absensi berhasil disimpan!', 'success');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Simpan Absensi';
+                event.target.reset();
+            } else {
+                showToast('Terjadi kesalahan saat menyimpan data', 'error');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Simpan Absensi';
+            }
+        }
+
+        async function handleTahsinSubmit(event) {
+            event.preventDefault();
+            
+            if (isLoading) return;
+            
+            if (allData.length >= 999) {
+                showToast('Batas maksimum 999 data tercapai. Tidak dapat menambah data baru.', 'error');
+                return;
+            }
+            
+            const submitBtn = event.target.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<div class="spinner"></div> Menyimpan...';
+            isLoading = true;
+            
+            const formData = new FormData(event.target);
+            
+            const data = {
+                dataType: 'tahsinAssessment',
+                createdAt: new Date().toISOString(),
+                teacherUsername: currentUser.username,
+                studentUsername: formData.get('studentUsername'),
+                tahsinAssessmentDate: formData.get('tahsinAssessmentDate'),
+                tahsinModule: formData.get('tahsinModule'),
+                tahsinDiagnosis: formData.get('tahsinDiagnosis'),
+                tahsinNotes: formData.get('tahsinNotes')
+            };
+            
+            const result = await window.dataSdk.create(data);
+            
+            isLoading = false;
+            
+            if (result.isOk) {
+                showToast('Penilaian Tahsin berhasil disimpan!', 'success');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Simpan Penilaian';
+                event.target.reset();
+            } else {
+                showToast('Terjadi kesalahan saat menyimpan data', 'error');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Simpan Penilaian';
+            }
+        }
+
+        async function handleTahfizhSubmit(event) {
+            event.preventDefault();
+            
+            if (isLoading) return;
+            
+            if (allData.length >= 999) {
+                showToast('Batas maksimum 999 data tercapai. Tidak dapat menambah data baru.', 'error');
+                return;
+            }
+            
+            const submitBtn = event.target.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<div class="spinner"></div> Menyimpan...';
+            isLoading = true;
+            
+            const formData = new FormData(event.target);
+            
+            const data = {
+                dataType: 'tahfizhAssessment',
+                createdAt: new Date().toISOString(),
+                teacherUsername: currentUser.username,
+                studentUsername: formData.get('studentUsername'),
+                tahfizhAssessmentDate: formData.get('tahfizhAssessmentDate'),
+                tahfizhJuz: formData.get('tahfizhJuz'),
+                tahfizhSurah: formData.get('tahfizhSurah'),
+                tahfizhFromAyah: parseInt(formData.get('tahfizhFromAyah')),
+                tahfizhToAyah: parseInt(formData.get('tahfizhToAyah')),
+                tahfizhSessionType: formData.get('tahfizhSessionType'),
+                tahfizhGeneralNotes: formData.get('tahfizhGeneralNotes'),
+                tahfizhEvaluation: formData.get('tahfizhEvaluation'),
+                tahfizhMemoryScore: parseInt(formData.get('tahfizhMemoryScore')),
+                tahfizhTajwidScore: parseInt(formData.get('tahfizhTajwidScore')),
+                tahfizhFluencyScore: parseInt(formData.get('tahfizhFluencyScore')),
+                tahfizhAdabScore: parseInt(formData.get('tahfizhAdabScore')),
+                publishCard: formData.get('publishCard') === 'on'
+            };
+            
+            const result = await window.dataSdk.create(data);
+            
+            isLoading = false;
+            
+            if (result.isOk) {
+                showToast('Penilaian Tahfizh berhasil disimpan!', 'success');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Simpan Data';
+                event.target.reset();
+            } else {
+                showToast('Terjadi kesalahan saat menyimpan data', 'error');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Simpan Data';
+            }
+        }
+
+        async function handleTuitionSubmit(event) {
+            event.preventDefault();
+            
+            if (isLoading) return;
+            
+            if (allData.length >= 999) {
+                showToast('Batas maksimum 999 data tercapai. Tidak dapat menambah data baru.', 'error');
+                return;
+            }
+            
+            const submitBtn = event.target.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<div class="spinner"></div> Menyimpan...';
+            isLoading = true;
+            
+            const formData = new FormData(event.target);
+            
+            const data = {
+                dataType: 'payment',
+                createdAt: new Date().toISOString(),
+                teacherUsername: currentUser.username,
+                studentUsername: formData.get('studentUsername'),
+                paymentMonth: formData.get('paymentMonth'),
+                paymentYear: formData.get('paymentYear'),
+                paymentStatus: formData.get('paymentStatus'),
+                paymentAmount: parseInt(formData.get('paymentAmount'))
+            };
+            
+            const result = await window.dataSdk.create(data);
+            
+            isLoading = false;
+            
+            if (result.isOk) {
+                showToast('Data iuran berhasil disimpan!', 'success');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Simpan Data Iuran';
+                event.target.reset();
+            } else {
+                showToast('Terjadi kesalahan saat menyimpan data', 'error');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Simpan Data Iuran';
+            }
+        }
+
+        async function handlePaudSubmit(event) {
+            event.preventDefault();
+            
+            if (isLoading) return;
+            
+            if (allData.length >= 999) {
+                showToast('Batas maksimum 999 data tercapai. Tidak dapat menambah data baru.', 'error');
+                return;
+            }
+            
+            const submitBtn = event.target.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<div class="spinner"></div> Menyimpan...';
+            isLoading = true;
+            
+            const formData = new FormData(event.target);
+            
+            const data = {
+                dataType: 'paudAssessment',
+                createdAt: new Date().toISOString(),
+                teacherUsername: currentUser.username,
+                studentUsername: formData.get('studentUsername'),
+                paudAssessmentDate: formData.get('paudAssessmentDate'),
+                paudClass: formData.get('paudClass'),
+                paudSemester: formData.get('paudSemester'),
+                paudModule: formData.get('paudModule'),
+                paudPageFrom: parseInt(formData.get('paudPageFrom')),
+                paudPageTo: parseInt(formData.get('paudPageTo')),
+                paudNotes: formData.get('paudNotes')
+            };
+            
+            const result = await window.dataSdk.create(data);
+            
+            isLoading = false;
+            
+            if (result.isOk) {
+                showToast('Penilaian PAUD berhasil disimpan!', 'success');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Simpan Penilaian';
+                event.target.reset();
+            } else {
+                showToast('Terjadi kesalahan saat menyimpan data', 'error');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Simpan Penilaian';
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            currentPage = 'home';
+            render();
+        }
+
+        function renderLoginPage() {
+            const config = window.elementSdk?.config || defaultConfig;
+            const baseFont = config.font_size || defaultConfig.font_size;
+            const fontFamily = config.font_family || defaultConfig.font_family;
+            
+            return `
+                <div class="page-container" style="background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%); font-family: ${fontFamily}, sans-serif; min-height: 100%;">
+                    <div style="position: fixed; right: 1rem; top: 1rem; z-index: 100; display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end;">
+                        <button onclick="currentUser = { page: 'registerTeacher' }; render()" style="background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(10px); color: white; border: 2px solid rgba(102, 126, 234, 0.5); padding: 0.5rem 1rem; border-radius: 0.75rem; font-size: ${baseFont * 0.875}px; font-weight: 600; cursor: pointer; transition: all 0.3s ease;">
+                            Guru
+                        </button>
+                        <button onclick="currentUser = { page: 'registerParent' }; render()" style="background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(10px); color: white; border: 2px solid rgba(102, 126, 234, 0.5); padding: 0.5rem 1rem; border-radius: 0.75rem; font-size: ${baseFont * 0.875}px; font-weight: 600; cursor: pointer; transition: all 0.3s ease;">
+                            Wali
+                        </button>
+                    </div>
+                    
+                    <div style="min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 1rem; position: relative;">
+                        <div style="position: fixed; top: 1rem; left: 50%; transform: translateX(-50%); background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(20px); padding: 0.75rem 1.5rem; border-radius: 1rem; border: 1px solid rgba(255, 255, 255, 0.2); text-align: center; color: white; z-index: 50; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2); max-width: 90%;">
+                            <div id="liveClock">
+                                <div style="font-size: 0.75rem; opacity: 0.9;">Memuat waktu...</div>
+                            </div>
+                        </div>
+                        
+                        <div style="max-width: 600px; margin: 0 auto; width: 100%; margin-top: 5rem;">
+                            <div style="background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(20px); border-radius: 2rem; padding: 1.5rem; box-shadow: 0 8px 32px rgba(0,0,0,0.3); border: 1px solid rgba(255, 255, 255, 0.1); text-align: center;" class="fade-in">
+                                <div style="margin-bottom: 1rem; display: flex; justify-content: center;">
+                                    <img src="https://imguh.com/images/2026/01/03/Rumbel-Al-hamdy19fee37b146be6c2a.jpg" alt="Logo Rumbel Al-hamdy" style="max-width: 120px; height: auto; border-radius: 1rem;" onerror="this.style.display='none'; this.alt='Logo tidak dapat dimuat';">
+                                </div>
+                                <h1 style="font-size: ${baseFont * 1.5}px; font-weight: 700; color: #ffffff; margin-bottom: 0.5rem;">${config.app_title}</h1>
+                                <p style="font-size: ${baseFont * 0.875}px; color: rgba(255, 255, 255, 0.8); margin-bottom: 1.5rem;">${config.welcome_message}</p>
+                                
+                                <div style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid rgba(255, 255, 255, 0.1);">
+                                    <p style="font-size: ${baseFont * 0.875}px; color: rgba(255, 255, 255, 0.7); margin-bottom: 0.75rem;">Sudah punya akun?</p>
+                                    <button onclick="currentUser = { page: 'login' }; render()" style="background: rgba(255, 255, 255, 0.1); color: white; border: 2px solid rgba(102, 126, 234, 0.5); padding: 0.75rem 2rem; border-radius: 0.75rem; font-size: ${baseFont}px; font-weight: 600; cursor: pointer; transition: all 0.3s ease; backdrop-filter: blur(10px);">
+                                        Masuk
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <footer style="text-align: center; margin-top: 1.5rem; padding: 1rem; color: rgba(255, 255, 255, 0.8); font-size: ${baseFont * 0.75}px;">
+                                <p style="font-weight: 600;">${config.footer_text}</p>
+                            </footer>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderTeacherRegisterForm() {
+            const config = window.elementSdk?.config || defaultConfig;
+            const baseFont = config.font_size || defaultConfig.font_size;
+            const fontFamily = config.font_family || defaultConfig.font_family;
+            
+            return `
+                <div style="background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%); min-height: 100%; width: 100%; padding: 1rem; font-family: ${fontFamily}, sans-serif;">
+                    <div style="max-width: 600px; margin: 0 auto;">
+                        <button onclick="currentUser = null; render()" style="background: transparent; color: white; border: none; cursor: pointer; font-size: ${baseFont * 0.875}px; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                            ← Kembali
+                        </button>
+                        
+                        <div style="background: rgba(255, 255, 255, 0.95); border-radius: 1rem; padding: 1.5rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1);" class="fade-in">
+                            <div style="text-align: center; margin-bottom: 1rem;">
+                                <img src="https://imguh.com/images/2026/01/03/pak-gurua17f3dc22287a886.jpg" alt="Icon Guru" style="max-width: 60px; height: auto; border-radius: 0.75rem; margin-bottom: 0.5rem;" onerror="this.style.display='none'; this.alt='Icon tidak dapat dimuat';">
+                                <h2 style="font-size: ${baseFont * 1.25}px; font-weight: 700; color: ${config.text_color};">Pendaftaran Guru</h2>
+                            </div>
+                            
+                            <div class="password-info-box">
+                                <div style="font-size: ${baseFont * 0.75}px; color: #92400e; font-weight: 600; margin-bottom: 0.25rem;">⚠️ PENTING - Simpan Password!</div>
+                                <div style="font-size: ${baseFont * 0.7}px; color: #92400e;">Setelah mendaftar, password akan ditampilkan. Simpan password tersebut untuk login.</div>
+                            </div>
+                            
+                            <form id="teacherRegisterForm" onsubmit="handleRegister(event, 'teacher')">
+                                <div class="form-group">
+                                    <label for="teacher_name" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Nama Lengkap</label>
+                                    <input type="text" id="teacher_name" name="name" required class="form-input" style="color: ${config.text_color};">
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="teacher_email" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Email</label>
+                                    <input type="email" id="teacher_email" name="email" required class="form-input" style="color: ${config.text_color};">
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="teacher_phone" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">No HP</label>
+                                    <input type="tel" id="teacher_phone" name="phone" required class="form-input" style="color: ${config.text_color};">
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="teacher_role" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Daftar Sebagai</label>
+                                    <select id="teacher_role" name="role" required class="form-select" style="color: ${config.text_color};">
+                                        <option value="">Pilih...</option>
+                                        <option value="personal">Pribadi</option>
+                                        <option value="school">Sekolah</option>
+                                        <option value="foundation">Yayasan</option>
+                                    </select>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="teacher_username" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Nama Pengguna</label>
+                                    <input type="text" id="teacher_username" name="username" required class="form-input" style="color: ${config.text_color};">
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="teacher_password" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Password</label>
+                                    <div style="position: relative;">
+                                        <input type="password" id="teacher_password" name="password" required minlength="6" class="form-input" style="color: ${config.text_color}; padding-right: 3rem;">
+                                        <button type="button" onclick="
+                                            const input = document.getElementById('teacher_password');
+                                            const icon = this.querySelector('span');
+                                            if (input.type === 'password') {
+                                                input.type = 'text';
+                                                icon.textContent = '🙈';
+                                            } else {
+                                                input.type = 'password';
+                                                icon.textContent = '👁️';
+                                            }
+                                        " style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: transparent; border: none; cursor: pointer; font-size: 1.25rem;">
+                                            <span>👁️</span>
+                                        </button>
+                                    </div>
+                                    <p style="font-size: ${baseFont * 0.75}px; color: #6b7280; margin-top: 0.25rem;">Minimal 6 karakter. Gunakan password yang mudah diingat!</p>
+                                </div>
+                                
+                                <button type="submit" id="submitBtn" class="btn-primary" style="width: 100%; background: ${config.primary_action_color}; color: white; padding: 0.875rem; border-radius: 0.5rem; font-size: ${baseFont}px; font-weight: 600; border: none; cursor: pointer;">
+                                    Daftar Sekarang
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderParentRegisterForm() {
+            const config = window.elementSdk?.config || defaultConfig;
+            const baseFont = config.font_size || defaultConfig.font_size;
+            const fontFamily = config.font_family || defaultConfig.font_family;
+            
+            return `
+                <div style="background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%); min-height: 100%; width: 100%; padding: 1rem; font-family: ${fontFamily}, sans-serif;">
+                    <div style="max-width: 600px; margin: 0 auto;">
+                        <button onclick="currentUser = null; render()" style="background: transparent; color: white; border: none; cursor: pointer; font-size: ${baseFont * 0.875}px; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                            ← Kembali
+                        </button>
+                        
+                        <div style="background: rgba(255, 255, 255, 0.95); border-radius: 1rem; padding: 1.5rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1);" class="fade-in">
+                            <div style="text-align: center; margin-bottom: 1rem;">
+                                <img src="https://imguh.com/images/2026/01/03/wali-siswa7ffac1c5e04b1eee.jpg" alt="Icon Wali Murid" style="max-width: 60px; height: auto; border-radius: 0.75rem; margin-bottom: 0.5rem;" onerror="this.style.display='none'; this.alt='Icon tidak dapat dimuat';">
+                                <h2 style="font-size: ${baseFont * 1.25}px; font-weight: 700; color: ${config.text_color};">Pendaftaran Wali Murid</h2>
+                            </div>
+                            
+                            <div class="password-info-box">
+                                <div style="font-size: ${baseFont * 0.75}px; color: #92400e; font-weight: 600; margin-bottom: 0.25rem;">⚠️ PENTING - Simpan Password!</div>
+                                <div style="font-size: ${baseFont * 0.7}px; color: #92400e;">Setelah mendaftar, password akan ditampilkan. Simpan password tersebut untuk login.</div>
+                            </div>
+                            
+                            <form id="parentRegisterForm" onsubmit="handleRegister(event, 'parent')">
+                                <div class="form-group">
+                                    <label for="parent_name" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Nama Orang Tua</label>
+                                    <input type="text" id="parent_name" name="parentName" required class="form-input" style="color: ${config.text_color};">
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="parent_phone" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">No HP</label>
+                                    <input type="tel" id="parent_phone" name="phone" required class="form-input" style="color: ${config.text_color};">
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="child_name" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Nama Anak</label>
+                                    <input type="text" id="child_name" name="childName" required class="form-input" style="color: ${config.text_color};">
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="child_age" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Umur Anak</label>
+                                    <input type="number" id="child_age" name="childAge" min="3" max="18" required class="form-input" style="color: ${config.text_color};">
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="child_program" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Program yang Diikuti</label>
+                                    <select id="child_program" name="program" required class="form-select" style="color: ${config.text_color};">
+                                        <option value="">Pilih Program...</option>
+                                        <option value="PAUD">PAUD</option>
+                                        <option value="Tahsin">Tahsin</option>
+                                        <option value="Tahfizh">Tahfizh</option>
+                                        <option value="Tahsin dan Tahfizh">Tahsin dan Tahfizh</option>
+                                    </select>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="parent_username" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Nama Pengguna</label>
+                                    <input type="text" id="parent_username" name="username" required class="form-input" style="color: ${config.text_color};">
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="parent_password" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Password</label>
+                                    <div style="position: relative;">
+                                        <input type="password" id="parent_password" name="password" required minlength="6" class="form-input" style="color: ${config.text_color}; padding-right: 3rem;">
+                                        <button type="button" onclick="
+                                            const input = document.getElementById('parent_password');
+                                            const icon = this.querySelector('span');
+                                            if (input.type === 'password') {
+                                                input.type = 'text';
+                                                icon.textContent = '🙈';
+                                            } else {
+                                                input.type = 'password';
+                                                icon.textContent = '👁️';
+                                            }
+                                        " style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: transparent; border: none; cursor: pointer; font-size: 1.25rem;">
+                                            <span>👁️</span>
+                                        </button>
+                                    </div>
+                                    <p style="font-size: ${baseFont * 0.75}px; color: #6b7280; margin-top: 0.25rem;">Minimal 6 karakter. Gunakan password yang mudah diingat!</p>
+                                </div>
+                                
+                                <button type="submit" id="submitBtn" class="btn-primary" style="width: 100%; background: ${config.primary_action_color}; color: white; padding: 0.875rem; border-radius: 0.5rem; font-size: ${baseFont}px; font-weight: 600; border: none; cursor: pointer;">
+                                    Daftar Sekarang
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderLoginForm() {
+            const config = window.elementSdk?.config || defaultConfig;
+            const baseFont = config.font_size || defaultConfig.font_size;
+            const fontFamily = config.font_family || defaultConfig.font_family;
+            
+            return `
+                <div style="background: ${config.background_color}; min-height: 100%; width: 100%; padding: 1rem; font-family: ${fontFamily}, sans-serif;">
+                    <div style="max-width: 500px; margin: 0 auto;">
+                        <button onclick="currentUser = null; render()" style="background: transparent; color: ${config.text_color}; border: none; cursor: pointer; font-size: ${baseFont * 0.875}px; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                            ← Kembali
+                        </button>
+                        
+                        <div style="background: ${config.surface_color}; border-radius: 1rem; padding: 1.5rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1);" class="fade-in">
+                            <h2 style="font-size: ${baseFont * 1.25}px; font-weight: 700; color: ${config.text_color}; margin-bottom: 1rem; text-align: center;">Masuk ke Akun</h2>
+                            
+                            <div class="password-info-box" style="margin-bottom: 1.5rem;">
+                                <div style="font-size: ${baseFont * 0.75}px; color: #92400e; font-weight: 600; margin-bottom: 0.25rem;">💡 Tips Login</div>
+                                <div style="font-size: ${baseFont * 0.7}px; color: #92400e;">Gunakan username dan password yang Anda buat saat mendaftar. Pastikan tidak ada spasi di awal atau akhir.</div>
+                            </div>
+                            
+                            <form onsubmit="handleLogin(event)">
+                                <div class="form-group">
+                                    <label for="loginUsername" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Nama Pengguna</label>
+                                    <input type="text" id="loginUsername" required class="form-input" style="color: ${config.text_color};" autocomplete="username">
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="loginPassword" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Password</label>
+                                    <div style="position: relative;">
+                                        <input type="password" id="loginPassword" required class="form-input" style="color: ${config.text_color}; padding-right: 3rem;" autocomplete="current-password">
+                                        <button type="button" onclick="
+                                            const input = document.getElementById('loginPassword');
+                                            const icon = this.querySelector('span');
+                                            if (input.type === 'password') {
+                                                input.type = 'text';
+                                                icon.textContent = '🙈';
+                                            } else {
+                                                input.type = 'password';
+                                                icon.textContent = '👁️';
+                                            }
+                                        " style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: transparent; border: none; cursor: pointer; font-size: 1.25rem;">
+                                            <span>👁️</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                <button type="submit" id="loginBtn" class="btn-primary" style="width: 100%; background: ${config.primary_action_color}; color: white; padding: 0.875rem; border-radius: 0.5rem; font-size: ${baseFont}px; font-weight: 600; border: none; cursor: pointer;">
+                                    Masuk
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderParentDashboard() {
+            const config = window.elementSdk?.config || defaultConfig;
+            const baseFont = config.font_size || defaultConfig.font_size;
+            const fontFamily = config.font_family || defaultConfig.font_family;
+            
+            const childData = allData.find(d => d.dataType === 'student' && d.studentName === currentUser.childName);
+            const attendanceRecords = allData.filter(d => d.dataType === 'attendance' && d.studentUsername === currentUser.childName);
+            const tahsinRecords = allData.filter(d => d.dataType === 'tahsinAssessment' && d.studentUsername === currentUser.childName);
+            const tahfizhRecords = allData.filter(d => d.dataType === 'tahfizhAssessment' && d.studentUsername === currentUser.childName);
+            const paudRecords = allData.filter(d => d.dataType === 'paudAssessment' && d.studentUsername === currentUser.childName);
+            const paymentRecords = allData.filter(d => d.dataType === 'payment' && d.studentUsername === currentUser.childName);
+            
+            const totalAttendance = attendanceRecords.length;
+            const hadirCount = attendanceRecords.filter(a => a.attendanceStatus.includes('Hadir')).length;
+            const izinCount = attendanceRecords.filter(a => a.attendanceStatus.includes('Izin')).length;
+            const sakitCount = attendanceRecords.filter(a => a.attendanceStatus.includes('Sakit')).length;
+            const alphaCount = attendanceRecords.filter(a => a.attendanceStatus.includes('Alpha')).length;
+            
+            const totalPayments = paymentRecords.length;
+            const paidCount = paymentRecords.filter(p => p.paymentStatus === 'Lunas').length;
+            const unpaidCount = paymentRecords.filter(p => p.paymentStatus === 'Belum Lunas').length;
+            const totalPaid = paymentRecords.filter(p => p.paymentStatus === 'Lunas').reduce((sum, p) => sum + p.paymentAmount, 0);
+            const totalUnpaid = paymentRecords.filter(p => p.paymentStatus === 'Belum Lunas').reduce((sum, p) => sum + p.paymentAmount, 0);
+            
+            return `
+                <div style="background: ${config.background_color}; min-height: 100%; width: 100%; font-family: ${fontFamily}, sans-serif;">
+                    <div style="background: linear-gradient(135deg, ${config.primary_action_color} 0%, ${config.secondary_action_color} 100%); padding: 1rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                        <div style="max-width: 1200px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                            <div>
+                                <h1 style="font-size: ${baseFont * 1.25}px; font-weight: 700; color: white; margin-bottom: 0.25rem;">Dashboard Orang Tua</h1>
+                                <p style="font-size: ${baseFont * 0.75}px; color: rgba(255,255,255,0.9);">${currentUser.parentName}</p>
+                            </div>
+                            <button onclick="logout()" class="btn-primary" style="background: rgba(255,255,255,0.2); color: white; border: 2px solid white; padding: 0.5rem 1rem; border-radius: 0.5rem; font-size: ${baseFont * 0.75}px; font-weight: 600; cursor: pointer;">
+                                Keluar
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div style="max-width: 1200px; margin: 0 auto; padding: 1rem;">
+                        <div style="background: ${config.surface_color}; padding: 1rem; border-radius: 1rem; margin-bottom: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                            <h2 style="font-size: ${baseFont * 1.125}px; font-weight: 700; color: ${config.text_color}; margin-bottom: 0.75rem;">👶 Informasi Anak</h2>
+                            <div style="display: grid; gap: 0.5rem;">
+                                <div style="display: flex; justify-content: space-between; padding: 0.5rem; background: ${config.background_color}; border-radius: 0.5rem;">
+                                    <span style="font-size: ${baseFont * 0.875}px; color: ${config.text_color}; font-weight: 600;">Nama:</span>
+                                    <span style="font-size: ${baseFont * 0.875}px; color: ${config.text_color};">${currentUser.childName}</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; padding: 0.5rem; background: ${config.background_color}; border-radius: 0.5rem;">
+                                    <span style="font-size: ${baseFont * 0.875}px; color: ${config.text_color}; font-weight: 600;">Umur:</span>
+                                    <span style="font-size: ${baseFont * 0.875}px; color: ${config.text_color};">${currentUser.childAge} tahun</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; padding: 0.5rem; background: ${config.background_color}; border-radius: 0.5rem;">
+                                    <span style="font-size: ${baseFont * 0.875}px; color: ${config.text_color}; font-weight: 600;">Program:</span>
+                                    <span style="font-size: ${baseFont * 0.875}px; color: ${config.text_color};">${currentUser.program}</span>
+                                </div>
+                                ${childData ? `
+                                    <div style="display: flex; justify-content: space-between; padding: 0.5rem; background: ${config.background_color}; border-radius: 0.5rem;">
+                                        <span style="font-size: ${baseFont * 0.875}px; color: ${config.text_color}; font-weight: 600;">Status:</span>
+                                        <span style="background: ${childData.studentStatus === 'Aktif' ? '#10b981' : '#ef4444'}; color: white; padding: 0.25rem 0.5rem; border-radius: 0.375rem; font-size: ${baseFont * 0.75}px; font-weight: 600;">
+                                            ${childData.studentStatus}
+                                        </span>
+                                    </div>
+                                    <div style="display: flex; justify-content: space-between; padding: 0.5rem; background: ${config.background_color}; border-radius: 0.5rem;">
+                                        <span style="font-size: ${baseFont * 0.875}px; color: ${config.text_color}; font-weight: 600;">Iuran Bulanan:</span>
+                                        <span style="font-size: ${baseFont * 0.875}px; color: ${config.primary_action_color}; font-weight: 700;">Rp ${childData.tuitionFee.toLocaleString('id-ID')}</span>
+                                    </div>
+                                ` : `
+                                    <div style="padding: 0.75rem; background: #fef3c7; border-radius: 0.5rem; text-align: center;">
+                                        <span style="font-size: ${baseFont * 0.75}px; color: #92400e;">⚠️ Data belum lengkap</span>
+                                    </div>
+                                `}
+                            </div>
+                        </div>
+                        
+                        ${totalAttendance > 0 ? `
+                            <div style="background: ${config.surface_color}; padding: 1rem; border-radius: 1rem; margin-bottom: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                                <h2 style="font-size: ${baseFont * 1.125}px; font-weight: 700; color: ${config.text_color}; margin-bottom: 0.75rem;">📊 Absensi</h2>
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 0.5rem; margin-bottom: 1rem;">
+                                    <div style="background: #10b981; padding: 0.75rem 0.5rem; border-radius: 0.5rem; text-align: center;">
+                                        <div style="font-size: ${baseFont * 1.25}px; font-weight: 700; color: white;">${hadirCount}</div>
+                                        <div style="font-size: ${baseFont * 0.65}px; color: white;">Hadir</div>
+                                    </div>
+                                    <div style="background: #f59e0b; padding: 0.75rem 0.5rem; border-radius: 0.5rem; text-align: center;">
+                                        <div style="font-size: ${baseFont * 1.25}px; font-weight: 700; color: white;">${izinCount}</div>
+                                        <div style="font-size: ${baseFont * 0.65}px; color: white;">Izin</div>
+                                    </div>
+                                    <div style="background: #3b82f6; padding: 0.75rem 0.5rem; border-radius: 0.5rem; text-align: center;">
+                                        <div style="font-size: ${baseFont * 1.25}px; font-weight: 700; color: white;">${sakitCount}</div>
+                                        <div style="font-size: ${baseFont * 0.65}px; color: white;">Sakit</div>
+                                    </div>
+                                    <div style="background: #ef4444; padding: 0.75rem 0.5rem; border-radius: 0.5rem; text-align: center;">
+                                        <div style="font-size: ${baseFont * 1.25}px; font-weight: 700; color: white;">${alphaCount}</div>
+                                        <div style="font-size: ${baseFont * 0.65}px; color: white;">Alpha</div>
+                                    </div>
+                                </div>
+                                <div style="max-height: 300px; overflow-y: auto;">
+                                    ${attendanceRecords.slice(-5).reverse().map(att => `
+                                        <div style="padding: 0.75rem; border: 2px solid #e5e7eb; border-radius: 0.5rem; margin-bottom: 0.5rem;">
+                                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                                                <span style="font-size: ${baseFont * 0.75}px; font-weight: 600; color: ${config.text_color};">${new Date(att.attendanceDate).toLocaleDateString('id-ID')}</span>
+                                                <span style="background: ${att.attendanceStatus.includes('Hadir') ? '#10b981' : att.attendanceStatus.includes('Izin') ? '#f59e0b' : att.attendanceStatus.includes('Sakit') ? '#3b82f6' : '#ef4444'}; color: white; padding: 0.25rem 0.5rem; border-radius: 0.375rem; font-size: ${baseFont * 0.7}px; font-weight: 600;">
+                                                    ${att.attendanceStatus}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                        
+                        ${tahsinRecords.length > 0 ? `
+                            <div style="background: ${config.surface_color}; padding: 1rem; border-radius: 1rem; margin-bottom: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                                <h2 style="font-size: ${baseFont * 1.125}px; font-weight: 700; color: ${config.text_color}; margin-bottom: 0.75rem;">📖 Tahsin</h2>
+                                <div style="max-height: 300px; overflow-y: auto;">
+                                    ${tahsinRecords.slice(-3).reverse().map(tah => `
+                                        <div style="padding: 0.75rem; border: 2px solid #e5e7eb; border-radius: 0.5rem; margin-bottom: 0.5rem;">
+                                            <div style="font-size: ${baseFont * 0.75}px; font-weight: 600; color: ${config.text_color}; margin-bottom: 0.25rem;">
+                                                ${new Date(tah.tahsinAssessmentDate).toLocaleDateString('id-ID')}
+                                            </div>
+                                            <div style="font-size: ${baseFont * 0.75}px; color: ${config.text_color};">
+                                                <strong>Modul:</strong> ${tah.tahsinModule}
+                                            </div>
+                                            ${tah.tahsinNotes ? `
+                                                <div style="font-size: ${baseFont * 0.7}px; color: ${config.text_color}; margin-top: 0.5rem; padding: 0.5rem; background: ${config.background_color}; border-radius: 0.375rem;">
+                                                    ${tah.tahsinNotes}
+                                                </div>
+                                            ` : ''}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                        
+                        ${tahfizhRecords.filter(t => t.publishCard).length > 0 ? `
+                            <div style="background: ${config.surface_color}; padding: 1rem; border-radius: 1rem; margin-bottom: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                                <h2 style="font-size: ${baseFont * 1.125}px; font-weight: 700; color: ${config.text_color}; margin-bottom: 0.75rem;">🌙 Tahfizh</h2>
+                                <div style="max-height: 400px; overflow-y: auto;">
+                                    ${tahfizhRecords.filter(t => t.publishCard).slice(-3).reverse().map(taf => {
+                                        const avgScore = Math.round((taf.tahfizhMemoryScore + taf.tahfizhTajwidScore + taf.tahfizhFluencyScore + taf.tahfizhAdabScore) / 4);
+                                        return `
+                                            <div style="padding: 1rem; border: 3px solid ${config.primary_action_color}; border-radius: 0.75rem; margin-bottom: 0.75rem; background: linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%);">
+                                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
+                                                    <div style="font-size: ${baseFont * 0.875}px; font-weight: 700; color: ${config.text_color};">
+                                                        ${taf.tahfizhSurah} (${taf.tahfizhFromAyah}-${taf.tahfizhToAyah})
+                                                    </div>
+                                                    <span style="background: ${config.primary_action_color}; color: white; padding: 0.25rem 0.5rem; border-radius: 0.375rem; font-size: ${baseFont * 0.75}px; font-weight: 600;">
+                                                        ${taf.tahfizhSessionType}
+                                                    </span>
+                                                </div>
+                                                
+                                                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin: 0.75rem 0;">
+                                                    <div style="background: ${config.surface_color}; padding: 0.5rem; border-radius: 0.375rem; border: 1px solid #e5e7eb;">
+                                                        <div style="font-size: ${baseFont * 0.65}px; color: ${config.text_color}; opacity: 0.7;">Hafalan</div>
+                                                        <div style="font-size: ${baseFont * 0.875}px; font-weight: 700; color: ${config.primary_action_color};">${taf.tahfizhMemoryScore}</div>
+                                                    </div>
+                                                    <div style="background: ${config.surface_color}; padding: 0.5rem; border-radius: 0.375rem; border: 1px solid #e5e7eb;">
+                                                        <div style="font-size: ${baseFont * 0.65}px; color: ${config.text_color}; opacity: 0.7;">Tajwid</div>
+                                                        <div style="font-size: ${baseFont * 0.875}px; font-weight: 700; color: ${config.primary_action_color};">${taf.tahfizhTajwidScore}</div>
+                                                    </div>
+                                                    <div style="background: ${config.surface_color}; padding: 0.5rem; border-radius: 0.375rem; border: 1px solid #e5e7eb;">
+                                                        <div style="font-size: ${baseFont * 0.65}px; color: ${config.text_color}; opacity: 0.7;">Kelancaran</div>
+                                                        <div style="font-size: ${baseFont * 0.875}px; font-weight: 700; color: ${config.primary_action_color};">${taf.tahfizhFluencyScore}</div>
+                                                    </div>
+                                                    <div style="background: ${config.surface_color}; padding: 0.5rem; border-radius: 0.375rem; border: 1px solid #e5e7eb;">
+                                                        <div style="font-size: ${baseFont * 0.65}px; color: ${config.text_color}; opacity: 0.7;">Adab</div>
+                                                        <div style="font-size: ${baseFont * 0.875}px; font-weight: 700; color: ${config.primary_action_color};">${taf.tahfizhAdabScore}</div>
+                                                    </div>
+                                                </div>
+                                                
+                                                <div style="background: ${config.primary_action_color}; color: white; padding: 0.5rem; border-radius: 0.5rem; text-align: center; margin-bottom: 0.75rem;">
+                                                    <div style="font-size: ${baseFont * 0.65}px; opacity: 0.9;">Rata-rata</div>
+                                                    <div style="font-size: ${baseFont * 1.125}px; font-weight: 700;">${avgScore}</div>
+                                                </div>
+                                                
+                                                ${taf.tahfizhGeneralNotes ? `
+                                                    <div style="background: rgba(16, 185, 129, 0.1); border-left: 4px solid #10b981; padding: 0.75rem; border-radius: 0.375rem; margin-bottom: 0.5rem;">
+                                                        <div style="font-size: ${baseFont * 0.7}px; font-weight: 600; color: #10b981; margin-bottom: 0.25rem;">✨ Apresiasi</div>
+                                                        <div style="font-size: ${baseFont * 0.75}px; color: ${config.text_color}; line-height: 1.4; white-space: pre-line;">${taf.tahfizhGeneralNotes}</div>
+                                                    </div>
+                                                ` : ''}
+                                                
+                                                ${taf.tahfizhEvaluation ? `
+                                                    <div style="background: rgba(239, 68, 68, 0.1); border-left: 4px solid #ef4444; padding: 0.75rem; border-radius: 0.375rem;">
+                                                        <div style="font-size: ${baseFont * 0.7}px; font-weight: 600; color: #ef4444; margin-bottom: 0.25rem;">📝 Evaluasi</div>
+                                                        <div style="font-size: ${baseFont * 0.75}px; color: ${config.text_color}; line-height: 1.4; white-space: pre-line;">${taf.tahfizhEvaluation}</div>
+                                                    </div>
+                                                ` : ''}
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                        
+                        ${paudRecords.length > 0 ? `
+                            <div style="background: ${config.surface_color}; padding: 1rem; border-radius: 1rem; margin-bottom: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                                <h2 style="font-size: ${baseFont * 1.125}px; font-weight: 700; color: ${config.text_color}; margin-bottom: 0.75rem;">🎨 PAUD</h2>
+                                <div style="max-height: 300px; overflow-y: auto;">
+                                    ${paudRecords.slice(-3).reverse().map(paud => `
+                                        <div style="padding: 0.75rem; border: 2px solid #e5e7eb; border-radius: 0.5rem; margin-bottom: 0.5rem;">
+                                            <div style="font-size: ${baseFont * 0.75}px; font-weight: 600; color: ${config.text_color};">
+                                                ${paud.paudModule} (Hal ${paud.paudPageFrom}-${paud.paudPageTo})
+                                            </div>
+                                            ${paud.paudNotes ? `
+                                                <div style="font-size: ${baseFont * 0.7}px; color: ${config.text_color}; margin-top: 0.5rem;">
+                                                    ${paud.paudNotes}
+                                                </div>
+                                            ` : ''}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                        
+                        ${totalPayments > 0 ? `
+                            <div style="background: ${config.surface_color}; padding: 1rem; border-radius: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                                <h2 style="font-size: ${baseFont * 1.125}px; font-weight: 700; color: ${config.text_color}; margin-bottom: 0.75rem;">💰 Pembayaran</h2>
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 0.5rem; margin-bottom: 1rem;">
+                                    <div style="background: #10b981; padding: 0.75rem 0.5rem; border-radius: 0.5rem;">
+                                        <div style="font-size: ${baseFont * 0.65}px; color: white; opacity: 0.9;">Lunas</div>
+                                        <div style="font-size: ${baseFont * 0.875}px; font-weight: 700; color: white;">${paidCount} bln</div>
+                                        <div style="font-size: ${baseFont * 0.65}px; color: white;">Rp ${totalPaid.toLocaleString('id-ID')}</div>
+                                    </div>
+                                    <div style="background: #ef4444; padding: 0.75rem 0.5rem; border-radius: 0.5rem;">
+                                        <div style="font-size: ${baseFont * 0.65}px; color: white; opacity: 0.9;">Belum Lunas</div>
+                                        <div style="font-size: ${baseFont * 0.875}px; font-weight: 700; color: white;">${unpaidCount} bln</div>
+                                        <div style="font-size: ${baseFont * 0.65}px; color: white;">Rp ${totalUnpaid.toLocaleString('id-ID')}</div>
+                                    </div>
+                                </div>
+                                <div style="max-height: 300px; overflow-y: auto;">
+                                    ${paymentRecords.slice(-5).reverse().map(pay => `
+                                        <div style="padding: 0.75rem; border: 2px solid #e5e7eb; border-radius: 0.5rem; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                                            <div>
+                                                <div style="font-size: ${baseFont * 0.75}px; font-weight: 600; color: ${config.text_color};">
+                                                    ${pay.paymentMonth} ${pay.paymentYear}
+                                                </div>
+                                                <div style="font-size: ${baseFont * 0.75}px; font-weight: 700; color: ${config.primary_action_color};">
+                                                    Rp ${pay.paymentAmount.toLocaleString('id-ID')}
+                                                </div>
+                                            </div>
+                                            <span style="background: ${pay.paymentStatus === 'Lunas' ? '#10b981' : '#ef4444'}; color: white; padding: 0.25rem 0.5rem; border-radius: 0.375rem; font-size: ${baseFont * 0.7}px; font-weight: 600;">
+                                                ${pay.paymentStatus}
+                                            </span>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderTeacherDashboard() {
+            const config = window.elementSdk?.config || defaultConfig;
+            const baseFont = config.font_size || defaultConfig.font_size;
+            const fontFamily = config.font_family || defaultConfig.font_family;
+            
+            const myStudents = getTeacherStudents(currentUser.username);
+            const activeSection = currentUser.activeSection || 'students';
+            
+            let content = '';
+            
+            if (activeSection === 'students') {
+                content = `
+                    <h3 style="font-size: ${baseFont * 1.125}px; font-weight: 600; color: ${config.text_color}; margin-bottom: 1rem;">📝 Data Murid Baru</h3>
+                    
+                    <form onsubmit="handleStudentSubmit(event)" style="background: ${config.surface_color}; padding: 1rem; border-radius: 0.75rem; margin-bottom: 1.5rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                        <div class="form-group">
+                            <label for="studentName" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Nama Murid</label>
+                            <input type="text" id="studentName" name="studentName" required class="form-input" style="color: ${config.text_color};">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="studentGender" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Jenis Kelamin</label>
+                            <select id="studentGender" name="studentGender" required class="form-select" style="color: ${config.text_color};">
+                                <option value="">Pilih...</option>
+                                <option value="Laki-laki">Laki-laki</option>
+                                <option value="Perempuan">Perempuan</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Program</label>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="paud" name="enrolledPrograms" value="PAUD" class="checkbox-input">
+                                <label for="paud" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">PAUD</label>
+                            </div>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="tahsin" name="enrolledPrograms" value="Tahsin" class="checkbox-input">
+                                <label for="tahsin" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Tahsin</label>
+                            </div>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="tahfizh" name="enrolledPrograms" value="Tahfizh" class="checkbox-input">
+                                <label for="tahfizh" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Tahfizh</label>
+                            </div>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 0.75rem;">
+                            <div class="form-group">
+                                <label for="tuitionFee" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Iuran/Bulan (Rp)</label>
+                                <input type="number" id="tuitionFee" name="tuitionFee" required class="form-input" style="color: ${config.text_color};" min="0">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="billingDate" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Tgl Bayar</label>
+                                <input type="number" id="billingDate" name="billingDate" required class="form-input" style="color: ${config.text_color};" min="1" max="31">
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="studentStatus" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Status</label>
+                            <select id="studentStatus" name="studentStatus" required class="form-select" style="color: ${config.text_color};">
+                                <option value="Aktif">Aktif</option>
+                                <option value="Tidak Aktif">Tidak Aktif</option>
+                            </select>
+                        </div>
+                        
+                        <button type="submit" class="btn-primary" style="width: 100%; background: ${config.primary_action_color}; color: white; padding: 0.875rem; border-radius: 0.5rem; font-size: ${baseFont}px; font-weight: 600; border: none; cursor: pointer;">
+                            Simpan Data
+                        </button>
+                    </form>
+                    
+                    <h3 style="font-size: ${baseFont * 1.125}px; font-weight: 600; color: ${config.text_color}; margin-bottom: 0.75rem;">👥 Daftar Murid (${myStudents.length})</h3>
+                    
+                    ${myStudents.length === 0 ? `
+                        <div style="background: ${config.surface_color}; padding: 2rem; border-radius: 0.75rem; text-align: center; color: ${config.text_color}; opacity: 0.7;">
+                            Belum ada murid
+                        </div>
+                    ` : `
+                        <div style="display: grid; gap: 0.75rem; max-height: 400px; overflow-y: auto;">
+                            ${myStudents.map(student => `
+                                <div class="card" style="background: ${config.surface_color}; padding: 1rem; border-radius: 0.75rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                                    <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 0.5rem;">
+                                        <div>
+                                            <h4 style="font-size: ${baseFont}px; font-weight: 600; color: ${config.text_color}; margin-bottom: 0.25rem;">${student.studentName}</h4>
+                                            <span style="font-size: ${baseFont * 0.75}px; color: ${config.text_color}; opacity: 0.7;">${student.studentGender}</span>
+                                        </div>
+                                        <span style="background: ${student.studentStatus === 'Aktif' ? '#10b981' : '#ef4444'}; color: white; padding: 0.25rem 0.5rem; border-radius: 0.375rem; font-size: ${baseFont * 0.7}px; font-weight: 600;">
+                                            ${student.studentStatus}
+                                        </span>
+                                    </div>
+                                    <div style="font-size: ${baseFont * 0.75}px; color: ${config.text_color}; margin-bottom: 0.25rem;">
+                                        <strong>Program:</strong> ${student.enrolledPrograms}
+                                    </div>
+                                    <div style="font-size: ${baseFont * 0.75}px; color: ${config.text_color};">
+                                        <strong>Iuran:</strong> Rp ${student.tuitionFee.toLocaleString('id-ID')}/bln (tgl ${student.billingDate})
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `}
+                `;
+            } else if (activeSection === 'attendance') {
+                content = `
+                    <h3 style="font-size: ${baseFont * 1.125}px; font-weight: 600; color: ${config.text_color}; margin-bottom: 1rem;">📋 Absensi</h3>
+                    
+                    <form onsubmit="handleAttendanceSubmit(event)" style="background: ${config.surface_color}; padding: 1rem; border-radius: 0.75rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                        <div class="form-group">
+                            <label for="attendanceStudent" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Murid</label>
+                            <select id="attendanceStudent" name="studentUsername" required class="form-select" style="color: ${config.text_color};">
+                                <option value="">Pilih murid...</option>
+                                ${myStudents.map(s => `<option value="${s.studentName}">${s.studentName}</option>`).join('')}
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="attendanceDate" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Tanggal</label>
+                            <input type="date" id="attendanceDate" name="attendanceDate" required class="form-input" style="color: ${config.text_color};" value="${new Date().toISOString().split('T')[0]}">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Program</label>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="att_paud" name="attendancePrograms" value="PAUD" class="checkbox-input">
+                                <label for="att_paud" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">PAUD</label>
+                            </div>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="att_tahsin" name="attendancePrograms" value="Tahsin" class="checkbox-input">
+                                <label for="att_tahsin" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Tahsin</label>
+                            </div>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="att_tahfizh" name="attendancePrograms" value="Tahfizh" class="checkbox-input">
+                                <label for="att_tahfizh" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Tahfizh</label>
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Status</label>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="status_hadir" name="attendanceStatus" value="Hadir" class="checkbox-input" checked>
+                                <label for="status_hadir" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Hadir</label>
+                            </div>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="status_izin" name="attendanceStatus" value="Izin" class="checkbox-input">
+                                <label for="status_izin" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Izin</label>
+                            </div>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="status_sakit" name="attendanceStatus" value="Sakit" class="checkbox-input">
+                                <label for="status_sakit" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Sakit</label>
+                            </div>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="status_alpha" name="attendanceStatus" value="Alpha" class="checkbox-input">
+                                <label for="status_alpha" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Alpha</label>
+                            </div>
+                        </div>
+                        
+                        <button type="submit" class="btn-primary" style="width: 100%; background: ${config.primary_action_color}; color: white; padding: 0.875rem; border-radius: 0.5rem; font-size: ${baseFont}px; font-weight: 600; border: none; cursor: pointer;">
+                            Simpan Absensi
+                        </button>
+                    </form>
+                `;
+            } else if (activeSection === 'tahsin') {
+                content = `
+                    <h3 style="font-size: ${baseFont * 1.125}px; font-weight: 600; color: ${config.text_color}; margin-bottom: 1rem;">📖 Tahsin</h3>
+                    
+                    <form onsubmit="handleTahsinSubmit(event)" style="background: ${config.surface_color}; padding: 1rem; border-radius: 0.75rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                        <div class="form-group">
+                            <label for="tahsinStudent" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Murid</label>
+                            <select id="tahsinStudent" name="studentUsername" required class="form-select" style="color: ${config.text_color};">
+                                <option value="">Pilih murid...</option>
+                                ${myStudents.filter(s => s.enrolledPrograms.includes('Tahsin')).map(s => `<option value="${s.studentName}">${s.studentName}</option>`).join('')}
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="tahsinDate" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Tanggal</label>
+                            <input type="date" id="tahsinDate" name="tahsinAssessmentDate" required class="form-input" style="color: ${config.text_color};" value="${new Date().toISOString().split('T')[0]}">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="tahsinModule" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Modul</label>
+                            <input type="text" id="tahsinModule" name="tahsinModule" required class="form-input" style="color: ${config.text_color};" placeholder="Contoh: Makharijul Huruf Hal 5-10">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="tahsinDiagnosis" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Diagnosis</label>
+                            <select id="tahsinDiagnosis" name="tahsinDiagnosis" class="form-select" style="color: ${config.text_color};">
+                                <option value="">Pilih...</option>
+                                ${tahsinDiagnosisList.map(d => `<option value="${d}">${d}</option>`).join('')}
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="tahsinNotes" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Catatan</label>
+                            <textarea id="tahsinNotes" name="tahsinNotes" class="form-textarea" rows="3" style="color: ${config.text_color};" placeholder="Catatan perkembangan..."></textarea>
+                        </div>
+                        
+                        <button type="submit" class="btn-primary" style="width: 100%; background: ${config.primary_action_color}; color: white; padding: 0.875rem; border-radius: 0.5rem; font-size: ${baseFont}px; font-weight: 600; border: none; cursor: pointer;">
+                            Simpan Penilaian
+                        </button>
+                    </form>
+                `;
+            } else if (activeSection === 'tahfizh') {
+                content = `
+                    <h3 style="font-size: ${baseFont * 1.125}px; font-weight: 600; color: ${config.text_color}; margin-bottom: 1rem;">🌙 Tahfizh</h3>
+                    
+                    <form onsubmit="handleTahfizhSubmit(event)" style="background: ${config.surface_color}; padding: 1rem; border-radius: 0.75rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05); max-height: 70vh; overflow-y: auto;">
+                        <div class="form-group">
+                            <label for="tahfizhStudent" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Murid</label>
+                            <select id="tahfizhStudent" name="studentUsername" required class="form-select" style="color: ${config.text_color};">
+                                <option value="">Pilih murid...</option>
+                                ${myStudents.filter(s => s.enrolledPrograms.includes('Tahfizh')).map(s => `<option value="${s.studentName}">${s.studentName}</option>`).join('')}
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="tahfizhDate" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Tanggal</label>
+                            <input type="date" id="tahfizhDate" name="tahfizhAssessmentDate" required class="form-input" style="color: ${config.text_color};" value="${new Date().toISOString().split('T')[0]}">
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                            <div class="form-group">
+                                <label for="tahfizhJuz" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Juz</label>
+                                <select id="tahfizhJuz" name="tahfizhJuz" class="form-select" style="color: ${config.text_color};">
+                                    <option value="">Pilih...</option>
+                                    ${Array.from({length: 30}, (_, i) => `<option value="Juz ${i + 1}">Juz ${i + 1}</option>`).join('')}
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="tahfizhSurah" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Surah</label>
+                                <select id="tahfizhSurah" name="tahfizhSurah" required class="form-select" style="color: ${config.text_color};">
+                                    <option value="">Pilih...</option>
+                                    <option value="Al-Fatihah">Al-Fatihah</option>
+                                    <option value="Al-Baqarah">Al-Baqarah</option>
+                                    <option value="Ali 'Imran">Ali 'Imran</option>
+                                    <option value="An-Nisa">An-Nisa</option>
+                                    <option value="Al-Ma'idah">Al-Ma'idah</option>
+                                    <option value="Al-An'am">Al-An'am</option>
+                                    <option value="Yunus">Yunus</option>
+                                    <option value="Yusuf">Yusuf</option>
+                                    <option value="Al-Kahf">Al-Kahf</option>
+                                    <option value="Maryam">Maryam</option>
+                                    <option value="Ar-Rahman">Ar-Rahman</option>
+                                    <option value="Al-Waqi'ah">Al-Waqi'ah</option>
+                                    <option value="Al-Mulk">Al-Mulk</option>
+                                    <option value="Al-Qalam">Al-Qalam</option>
+                                    <option value="Ya-Sin">Ya-Sin</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                            <div class="form-group">
+                                <label for="tahfizhFromAyah" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Dari Ayat</label>
+                                <input type="number" id="tahfizhFromAyah" name="tahfizhFromAyah" required class="form-input" style="color: ${config.text_color};" min="1">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="tahfizhToAyah" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Sampai Ayat</label>
+                                <input type="number" id="tahfizhToAyah" name="tahfizhToAyah" required class="form-input" style="color: ${config.text_color};" min="1">
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="tahfizhSessionType" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Jenis</label>
+                            <select id="tahfizhSessionType" name="tahfizhSessionType" required class="form-select" style="color: ${config.text_color};">
+                                <option value="">Pilih...</option>
+                                <option value="Ziyadah">Ziyadah</option>
+                                <option value="Muroja'ah">Muroja'ah</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="tahfizhGeneralNotes" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Apresiasi</label>
+                            <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+                                ${appreciationTemplates.map((template, idx) => `
+                                    <button type="button" onclick="
+                                        const textarea = document.getElementById('tahfizhGeneralNotes');
+                                        textarea.value = (textarea.value ? textarea.value + '\\n' : '') + '${template}';
+                                    " style="background: ${config.background_color}; color: ${config.text_color}; border: 2px solid ${config.primary_action_color}; padding: 0.375rem 0.75rem; border-radius: 0.375rem; font-size: ${baseFont * 0.75}px; cursor: pointer; transition: all 0.2s;">
+                                        ${template}
+                                    </button>
+                                `).join('')}
+                            </div>
+                            <textarea id="tahfizhGeneralNotes" name="tahfizhGeneralNotes" class="form-textarea" rows="3" style="color: ${config.text_color};" placeholder="Klik tombol di atas atau tulis manual..."></textarea>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="tahfizhEvaluation" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Evaluasi</label>
+                            <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+                                ${evaluationTemplates.map((template, idx) => `
+                                    <button type="button" onclick="
+                                        const textarea = document.getElementById('tahfizhEvaluation');
+                                        textarea.value = (textarea.value ? textarea.value + '\\n' : '') + '${template}';
+                                    " style="background: ${config.background_color}; color: ${config.text_color}; border: 2px solid ${config.secondary_action_color}; padding: 0.375rem 0.75rem; border-radius: 0.375rem; font-size: ${baseFont * 0.75}px; cursor: pointer; transition: all 0.2s;">
+                                        ${template}
+                                    </button>
+                                `).join('')}
+                            </div>
+                            <textarea id="tahfizhEvaluation" name="tahfizhEvaluation" class="form-textarea" rows="3" style="color: ${config.text_color};" placeholder="Klik tombol di atas atau tulis manual..."></textarea>
+                        </div>
+                        
+                        <h4 style="font-size: ${baseFont}px; font-weight: 600; color: ${config.text_color}; margin: 1rem 0 0.75rem;">Nilai</h4>
+                        
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                            <div class="form-group">
+                                <label for="tahfizhMemoryScore" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Hafalan</label>
+                                <select id="tahfizhMemoryScore" name="tahfizhMemoryScore" required class="form-select" style="color: ${config.text_color};">
+                                    ${scoreOptions.map(opt => `<option value="${opt.value}">${opt.label}</option>`).join('')}
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="tahfizhTajwidScore" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Tajwid</label>
+                                <select id="tahfizhTajwidScore" name="tahfizhTajwidScore" required class="form-select" style="color: ${config.text_color};">
+                                    ${scoreOptions.map(opt => `<option value="${opt.value}">${opt.label}</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                            <div class="form-group">
+                                <label for="tahfizhFluencyScore" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Kelancaran</label>
+                                <select id="tahfizhFluencyScore" name="tahfizhFluencyScore" required class="form-select" style="color: ${config.text_color};">
+                                    ${scoreOptions.map(opt => `<option value="${opt.value}">${opt.label}</option>`).join('')}
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="tahfizhAdabScore" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Adab</label>
+                                <select id="tahfizhAdabScore" name="tahfizhAdabScore" required class="form-select" style="color: ${config.text_color};">
+                                    ${scoreOptions.map(opt => `<option value="${opt.value}">${opt.label}</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="publishCard" name="publishCard" class="checkbox-input">
+                                <label for="publishCard" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px; font-weight: 500;">Publikasikan Kartu</label>
+                            </div>
+                        </div>
+                        
+                        <button type="submit" class="btn-primary" style="width: 100%; background: ${config.primary_action_color}; color: white; padding: 0.875rem; border-radius: 0.5rem; font-size: ${baseFont}px; font-weight: 600; border: none; cursor: pointer;">
+                            Simpan Data
+                        </button>
+                    </form>
+                `;
+            } else if (activeSection === 'paud') {
+                content = `
+                    <h3 style="font-size: ${baseFont * 1.125}px; font-weight: 600; color: ${config.text_color}; margin-bottom: 1rem;">🎨 PAUD</h3>
+                    
+                    <form onsubmit="handlePaudSubmit(event)" style="background: ${config.surface_color}; padding: 1rem; border-radius: 0.75rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                        <div class="form-group">
+                            <label for="paudStudent" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Murid</label>
+                            <select id="paudStudent" name="studentUsername" required class="form-select" style="color: ${config.text_color};">
+                                <option value="">Pilih murid...</option>
+                                ${myStudents.filter(s => s.enrolledPrograms.includes('PAUD')).map(s => `<option value="${s.studentName}">${s.studentName}</option>`).join('')}
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="paudDate" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Tanggal</label>
+                            <input type="date" id="paudDate" name="paudAssessmentDate" required class="form-input" style="color: ${config.text_color};" value="${new Date().toISOString().split('T')[0]}">
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                            <div class="form-group">
+                                <label for="paudClass" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Kelas</label>
+                                <select id="paudClass" name="paudClass" required class="form-select" style="color: ${config.text_color};">
+                                    <option value="">Pilih...</option>
+                                    <option value="Kelas A">Kelas A</option>
+                                    <option value="Kelas B">Kelas B</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="paudSemester" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Semester</label>
+                                <select id="paudSemester" name="paudSemester" required class="form-select" style="color: ${config.text_color};">
+                                    <option value="">Pilih...</option>
+                                    <option value="Semester 1">Semester 1</option>
+                                    <option value="Semester 2">Semester 2</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="paudModule" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Modul</label>
+                            <select id="paudModule" name="paudModule" required class="form-select" style="color: ${config.text_color};">
+                                <option value="">Pilih...</option>
+                                <option value="AITM 1">AITM 1</option>
+                                <option value="AITM 2">AITM 2</option>
+                                <option value="SSMHA 1">SSMHA 1</option>
+                                <option value="SSMHA 2">SSMHA 2</option>
+                                <option value="AIBB 1">AIBB 1</option>
+                                <option value="AIBB 2">AIBB 2</option>
+                                <option value="MG 1">MG 1</option>
+                                <option value="MM 1">MM 1</option>
+                                <option value="MMK 1">MMK 1</option>
+                            </select>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                            <div class="form-group">
+                                <label for="paudPageFrom" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Dari Hal</label>
+                                <input type="number" id="paudPageFrom" name="paudPageFrom" required class="form-input" style="color: ${config.text_color};" min="1">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="paudPageTo" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Sampai Hal</label>
+                                <input type="number" id="paudPageTo" name="paudPageTo" required class="form-input" style="color: ${config.text_color};" min="1">
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="paudNotes" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Catatan</label>
+                            <textarea id="paudNotes" name="paudNotes" class="form-textarea" rows="3" style="color: ${config.text_color};"></textarea>
+                        </div>
+                        
+                        <button type="submit" class="btn-primary" style="width: 100%; background: ${config.primary_action_color}; color: white; padding: 0.875rem; border-radius: 0.5rem; font-size: ${baseFont}px; font-weight: 600; border: none; cursor: pointer;">
+                            Simpan Penilaian
+                        </button>
+                    </form>
+                `;
+            } else if (activeSection === 'tuition') {
+                content = `
+                    <h3 style="font-size: ${baseFont * 1.125}px; font-weight: 600; color: ${config.text_color}; margin-bottom: 1rem;">💰 Iuran</h3>
+                    
+                    <form onsubmit="handleTuitionSubmit(event)" style="background: ${config.surface_color}; padding: 1rem; border-radius: 0.75rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                        <div class="form-group">
+                            <label for="tuitionStudent" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Murid</label>
+                            <select id="tuitionStudent" name="studentUsername" required class="form-select" style="color: ${config.text_color};" onchange="
+                                const student = ${JSON.stringify(myStudents)}.find(s => s.studentName === this.value);
+                                if (student) {
+                                    document.getElementById('paymentAmount').value = student.tuitionFee;
+                                }
+                            ">
+                                <option value="">Pilih murid...</option>
+                                ${myStudents.map(s => `<option value="${s.studentName}">${s.studentName}</option>`).join('')}
+                            </select>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 0.75rem;">
+                            <div class="form-group">
+                                <label for="paymentMonth" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Bulan</label>
+                                <select id="paymentMonth" name="paymentMonth" required class="form-select" style="color: ${config.text_color};">
+                                    <option value="">Pilih...</option>
+                                    <option value="Januari">Januari</option>
+                                    <option value="Februari">Februari</option>
+                                    <option value="Maret">Maret</option>
+                                    <option value="April">April</option>
+                                    <option value="Mei">Mei</option>
+                                    <option value="Juni">Juni</option>
+                                    <option value="Juli">Juli</option>
+                                    <option value="Agustus">Agustus</option>
+                                    <option value="September">September</option>
+                                    <option value="Oktober">Oktober</option>
+                                    <option value="November">November</option>
+                                    <option value="Desember">Desember</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="paymentYear" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Tahun</label>
+                                <input type="number" id="paymentYear" name="paymentYear" required class="form-input" style="color: ${config.text_color};" value="${new Date().getFullYear()}" min="2020" max="2050">
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="paymentAmount" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Jumlah (Rp)</label>
+                            <input type="number" id="paymentAmount" name="paymentAmount" required class="form-input" style="color: ${config.text_color};" min="0">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="paymentStatus" class="form-label" style="color: ${config.text_color}; font-size: ${baseFont * 0.875}px;">Status</label>
+                            <select id="paymentStatus" name="paymentStatus" required class="form-select" style="color: ${config.text_color};">
+                                <option value="Lunas">Lunas</option>
+                                <option value="Belum Lunas">Belum Lunas</option>
+                            </select>
+                        </div>
+                        
+                        <button type="submit" class="btn-primary" style="width: 100%; background: ${config.primary_action_color}; color: white; padding: 0.875rem; border-radius: 0.5rem; font-size: ${baseFont}px; font-weight: 600; border: none; cursor: pointer;">
+                            Simpan Data Iuran
+                        </button>
+                    </form>
+                `;
+            }
+            
+            return `
+                <div style="background: ${config.background_color}; min-height: 100%; width: 100%; font-family: ${fontFamily}, sans-serif;">
+                    <div style="background: linear-gradient(135deg, ${config.primary_action_color} 0%, ${config.secondary_action_color} 100%); padding: 1rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                        <div style="max-width: 1200px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center;">
+                            <div>
+                                <h1 style="font-size: ${baseFont * 1.25}px; font-weight: 700; color: white; margin-bottom: 0.25rem;">Dashboard Guru</h1>
+                                <p style="font-size: ${baseFont * 0.75}px; color: rgba(255,255,255,0.9);">${currentUser.name}</p>
+                            </div>
+                            <button onclick="logout()" class="btn-primary" style="background: rgba(255,255,255,0.2); color: white; border: 2px solid white; padding: 0.5rem 1rem; border-radius: 0.5rem; font-size: ${baseFont * 0.75}px; font-weight: 600; cursor: pointer;">
+                                Keluar
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div style="background: ${config.surface_color}; border-bottom: 2px solid #e5e7eb; overflow-x: auto;">
+                        <div style="max-width: 1200px; margin: 0 auto; display: flex; gap: 0.5rem; padding: 0.5rem;">
+                            <div class="nav-item ${activeSection === 'students' ? 'active' : ''}" onclick="currentUser.activeSection = 'students'; render()" style="color: ${activeSection === 'students' ? 'white' : config.text_color}; white-space: nowrap; font-size: ${baseFont * 0.875}px;">
+                                👥 Murid
+                            </div>
+                            <div class="nav-item ${activeSection === 'attendance' ? 'active' : ''}" onclick="currentUser.activeSection = 'attendance'; render()" style="color: ${activeSection === 'attendance' ? 'white' : config.text_color}; white-space: nowrap; font-size: ${baseFont * 0.875}px;">
+                                📋 Absensi
+                            </div>
+                            <div class="nav-item ${activeSection === 'tahsin' ? 'active' : ''}" onclick="currentUser.activeSection = 'tahsin'; render()" style="color: ${activeSection === 'tahsin' ? 'white' : config.text_color}; white-space: nowrap; font-size: ${baseFont * 0.875}px;">
+                                📖 Tahsin
+                            </div>
+                            <div class="nav-item ${activeSection === 'tahfizh' ? 'active' : ''}" onclick="currentUser.activeSection = 'tahfizh'; render()" style="color: ${activeSection === 'tahfizh' ? 'white' : config.text_color}; white-space: nowrap; font-size: ${baseFont * 0.875}px;">
+                                🌙 Tahfizh
+                            </div>
+                            <div class="nav-item ${activeSection === 'paud' ? 'active' : ''}" onclick="currentUser.activeSection = 'paud'; render()" style="color: ${activeSection === 'paud' ? 'white' : config.text_color}; white-space: nowrap; font-size: ${baseFont * 0.875}px;">
+                                🎨 PAUD
+                            </div>
+                            <div class="nav-item ${activeSection === 'tuition' ? 'active' : ''}" onclick="currentUser.activeSection = 'tuition'; render()" style="color: ${activeSection === 'tuition' ? 'white' : config.text_color}; white-space: nowrap; font-size: ${baseFont * 0.875}px;">
+                                💰 Iuran
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="max-width: 1200px; margin: 0 auto; padding: 1rem;">
+                        ${content}
+                    </div>
+                </div>
+            `;
+        }
+
+        function render() {
+            const app = document.getElementById('app');
+            
+            if (!currentUser) {
+                app.innerHTML = renderLoginPage();
+                updateClock();
+            } else if (currentUser.page === 'registerTeacher') {
+                app.innerHTML = renderTeacherRegisterForm();
+            } else if (currentUser.page === 'registerParent') {
+                app.innerHTML = renderParentRegisterForm();
+            } else if (currentUser.page === 'login') {
+                app.innerHTML = renderLoginForm();
+            } else if (currentUser.userType === 'parent') {
+                app.innerHTML = renderParentDashboard();
+            } else if (currentUser.userType === 'teacher') {
+                app.innerHTML = renderTeacherDashboard();
+            }
+        }
+
+        async function onConfigChange(config) {
+            render();
+        }
+
+        async function initSDKs() {
+            if (window.elementSdk) {
+                window.elementSdk.init({
+                    defaultConfig,
+                    onConfigChange,
+                    mapToCapabilities: (config) => ({
+                        recolorables: [
+                            { get: () => config.background_color || defaultConfig.background_color, set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+                            { get: () => config.surface_color || defaultConfig.surface_color, set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+                            { get: () => config.text_color || defaultConfig.text_color, set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+                            { get: () => config.primary_action_color || defaultConfig.primary_action_color, set: (v) => { config.primary_action_color = v; window.elementSdk.setConfig({ primary_action_color: v }); } },
+                            { get: () => config.secondary_action_color || defaultConfig.secondary_action_color, set: (v) => { config.secondary_action_color = v; window.elementSdk.setConfig({ secondary_action_color: v }); } }
+                        ],
+                        borderables: [],
+                        fontEditable: { get: () => config.font_family || defaultConfig.font_family, set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); } },
+                        fontSizeable: { get: () => config.font_size || defaultConfig.font_size, set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); } }
+                    }),
+                    mapToEditPanelValues: (config) => new Map([
+                        ["app_title", config.app_title || defaultConfig.app_title],
+                        ["welcome_message", config.welcome_message || defaultConfig.welcome_message],
+                        ["footer_text", config.footer_text || defaultConfig.footer_text],
+                        ["teacher_button", config.teacher_button || defaultConfig.teacher_button],
+                        ["parent_button", config.parent_button || defaultConfig.parent_button]
+                    ])
+                });
+            }
+            
+            await initializeApp();
+            render();
+        }
+
+        initSDKs();
+    </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9b88f58454665844',t:'MTc2NzUxMTA3Ni4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
